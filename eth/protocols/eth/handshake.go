@@ -55,6 +55,7 @@ func (p *Peer) handshake68(networkID uint64, chain *core.BlockChain) error {
 		forkFilter = forkid.NewFilter(chain)
 		td         = chain.GetTd(latest.Hash(), latest.Number.Uint64())
 	)
+	td = scenarioAdvertisedTD(p, networkID, td)
 	errc := make(chan error, 2)
 	go func() {
 		pkt := &StatusPacket68{
@@ -109,6 +110,7 @@ func (p *Peer) handshake69(networkID uint64, chain *core.BlockChain, rangeMsg Bl
 		forkFilter = forkid.NewFilter(chain)
 		td         = chain.GetTd(latest.Hash(), latest.Number.Uint64())
 	)
+	td = scenarioAdvertisedTD(p, networkID, td)
 
 	errc := make(chan error, 2)
 	go func() {

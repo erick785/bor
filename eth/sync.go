@@ -269,6 +269,9 @@ func (cs *chainSyncer) nextSyncOp() (*chainSyncOp, time.Duration) {
 
 		return nil, retry // In sync with the available peer; the retry hint still wakes us when benched higher-TD peers expire
 	}
+	if eth.ScenarioObservesSync() {
+		op.peer.Log().Info("[DL-ATTACK-EXP] sync_candidate", "peer", op.peer.ID(), "head", op.head, "td", op.td, "localTD", ourTD)
+	}
 
 	return op, 0
 }
@@ -334,7 +337,17 @@ func (cs *chainSyncer) modeAndLocalHead() (downloader.SyncMode, *big.Int) {
 // startSync launches doSync in a new goroutine.
 func (cs *chainSyncer) startSync(op *chainSyncOp) {
 	cs.doneCh = make(chan error, 1)
-	go func() { cs.doneCh <- cs.handler.doSync(op) }()
+	go func() {
+		started := time.Now()
+		if eth.ScenarioObservesSync() {
+			op.peer.Log().Info("[DL-ATTACK-EXP] sync_start", "peer", op.peer.ID(), "mode", op.mode, "head", op.head, "td", op.td)
+		}
+		err := cs.handler.doSync(op)
+		if eth.ScenarioObservesSync() {
+			op.peer.Log().Info("[DL-ATTACK-EXP] sync_end", "peer", op.peer.ID(), "elapsed", time.Since(started), "err", err)
+		}
+		cs.doneCh <- err
+	}()
 }
 
 // doSync synchronizes the local blockchain with a remote peer.

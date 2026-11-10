@@ -72,8 +72,9 @@ func max(a, b int) int {
 
 // Peer is a collection of relevant information we have about a `eth` peer.
 type Peer struct {
-	observer func(peerpolicy.Evidence)
-	id       string // Unique ID for the peer, cached
+	scenarioHeaderWithholding atomic.Bool // Set only after a targeted local scenario status advertisement.
+	observer                  func(peerpolicy.Evidence)
+	id                        string // Unique ID for the peer, cached
 
 	*p2p.Peer                   // The embedded P2P package peer
 	rw        p2p.MsgReadWriter // Input/output streams for snap
