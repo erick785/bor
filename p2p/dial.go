@@ -131,16 +131,17 @@ type dialScheduler struct {
 type dialSetupFunc func(net.Conn, connFlag, *enode.Node) error
 
 type dialConfig struct {
-	self           enode.ID         // our own ID
-	maxDialPeers   int              // maximum number of dialed peers
-	maxActiveDials int              // maximum number of active dials
-	netRestrict    *netutil.Netlist // IP netrestrict list, disabled if nil
-	resolver       nodeResolver
-	dialer         NodeDialer
-	log            log.Logger
-	clock          mclock.Clock
-	rand           *mrand.Rand
-	jailedUntil    func(enode.ID) (mclock.AbsTime, bool) // returns the unban time if the peer is jailed
+	self                  enode.ID         // our own ID
+	maxDialPeers          int              // maximum number of dialed peers
+	maxActiveDials        int              // maximum number of active dials
+	netRestrict           *netutil.Netlist // IP netrestrict list, disabled if nil
+	resolver              nodeResolver
+	dialer                NodeDialer
+	log                   log.Logger
+	clock                 mclock.Clock
+	dialHistoryExpiration time.Duration
+	rand                  *mrand.Rand
+	jailedUntil           func(enode.ID) (mclock.AbsTime, bool) // returns the unban time if the peer is jailed
 }
 
 func (cfg dialConfig) withDefaults() dialConfig {
@@ -163,6 +164,15 @@ func (cfg dialConfig) withDefaults() dialConfig {
 		cfg.rand = mrand.New(mrand.NewSource(seed))
 	}
 
+	if cfg.dialHistoryExpiration == 0 {
+		cfg.dialHistoryExpiration = dialHistoryExpiration
+	}
+	if exp, err := experimentalDialHistoryExpiration(); err != nil {
+		cfg.log.Warn("Ignoring invalid experimental dial history expiration", "env", dialHistoryExpirationEnv, "err", err)
+	} else if exp > 0 {
+		cfg.dialHistoryExpiration = exp
+		cfg.log.Info("Experimental dial history expiration enabled", "duration", exp)
+	}
 	return cfg
 }
 
@@ -570,7 +580,7 @@ func (d *dialScheduler) startDial(task *dialTask) {
 	node := task.dest()
 	d.log.Trace("Starting p2p dial", "id", node.ID(), "endpoint", nodeEndpointForLog(node), "flag", task.flags)
 	hkey := string(node.ID().Bytes())
-	d.history.add(hkey, d.clock.Now().Add(dialHistoryExpiration))
+	d.history.add(hkey, d.clock.Now().Add(d.dialHistoryExpiration))
 	d.dialing[node.ID()] = task
 	go func() {
 		task.run(d)
